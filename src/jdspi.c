@@ -11,6 +11,8 @@
 
 #if defined(BB_V0) || defined(BB_V1)
 #define PIN_FLOW PA_11
+#elif defined(CODECTRL_V1) || defined(CODECTRL_V2)
+#define PIN_FLOW PB_3
 #else
 #define PIN_FLOW PA_3
 #endif

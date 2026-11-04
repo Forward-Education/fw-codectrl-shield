@@ -23,7 +23,12 @@
 extern "C" {
 #endif
 
+#if defined(CODECTRL_V1) || defined(CODECTRL_V2)
+// the CodeCTRL linker scripts copy .ramtext into RAM with .data (from the V1 plasma firmware)
+#define RAM_FUNC __attribute__((noinline, long_call, section(".ramtext")))
+#else
 #define RAM_FUNC __attribute__((noinline, long_call, section(".data")))
+#endif
 
 typedef void (*cb_t)(void);
 
@@ -104,9 +109,12 @@ int pin_get(int pin);
 // pull: -1, 0, 1
 void pin_setup_input(int pin, int pull);
 void pin_setup_output_af(int pin, int af);
+void pin_setup_analog_in(int pin);
 
 // adc.c
 void adc_init_random(void);
+void adc_init(int pin);
+int adc_read(int pin);
 
 // pwm.c
 void pwm_init(uint32_t period, uint32_t duty);

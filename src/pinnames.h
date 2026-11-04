@@ -59,4 +59,6 @@
 
 #define PF_0 0x50
 #define PF_1 0x51
+#define PF_6 0x56
+#define PF_7 0x57
 

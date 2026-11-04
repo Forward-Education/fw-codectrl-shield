@@ -6,7 +6,25 @@
 
 static const uint8_t buttonPins[] = {
     0xff, // no button
-#ifdef PROTO_V2
+#if defined(CODECTRL_V1)
+    // V1 (plasma): analog joystick, two axes on PA3/PA4
+    PA_3, // Left/Right
+    PA_3,
+    PA_4, // Up/Down
+    PA_4,
+    PF_0, // A
+    PF_1, // B
+    PB_7, // MENU
+#elif defined(CODECTRL_V2)
+    // V2: D-pad and buttons are carbon-pill pads to GND
+    PF_1,  // LEFT (U9)
+    PF_0,  // UP (U11)
+    PC_15, // RIGHT (U12)
+    PC_14, // DOWN (U10)
+    PF_6,  // A (U7)
+    PF_7,  // B (U8)
+    PB_15, // MENU (U13, Start)
+#elif defined(PROTO_V2)
     PB_5, // LEFT
     PB_3, // UP
     PB_4, // RIGHT
@@ -50,9 +68,15 @@ void jd_arcade_gamepad_incoming(jd_packet_t *pkt) {
 void jd_arcade_gamepad_process() {
     if (!inited) {
         inited = true;
+#ifdef CODECTRL_V1
+        // the joystick pins (1-4) are read by the ADC
+        for (int i = 5; i < NUM_PINS; ++i)
+            pin_setup_input(buttonPins[i], 1);
+#else
         for (int i = 0; i < NUM_PINS; ++i) {
             pin_setup_input(buttonPins[i], 1);
         }
+#endif
     }
     if (jd_display_frame_start)
         sendReport = true;
@@ -72,6 +96,56 @@ void jd_arcade_gamepad_outgoing(int serviceNo) {
 
     // TODO send events?
 
+#ifdef CODECTRL_V1
+    int LEFT_RIGHT = adc_read(PA_4);
+    int UP_DOWN = adc_read(PA_3);
+
+    for (int i = 0; i < NUM_PINS; ++i) {
+        if (buttonPins[i] == PA_3 || buttonPins[i] == PA_4)
+        {
+            if (i==1 && LEFT_RIGHT < 250)
+            {
+                report->button = i;
+                report->pressure = 0xff;
+                report++;
+                continue;
+            }
+
+            if (i==2 && UP_DOWN > 950)
+            {
+                report->button = i;
+                report->pressure = 0xff;
+                report++;
+                continue;
+            }
+
+            if (i==3 && LEFT_RIGHT > 950)
+            {
+                report->button = i;
+                report->pressure = 0xff;
+                report++;
+                continue;
+            }
+
+            if (i==4 && UP_DOWN < 250)
+            {
+                report->button = i;
+                report->pressure = 0xff;
+                report++;
+                continue;
+            }
+        }
+        else
+        {
+            if (pin_get(buttonPins[i]) == 0) {
+                report->button = i;
+                report->pressure = 0xff;
+                // DMESG("btn %d", i);
+                report++;
+            }
+        }
+    }
+#else
     for (int i = 0; i < NUM_PINS; ++i) {
         if (pin_get(buttonPins[i]) == 0) {
             report->button = i;
@@ -80,6 +154,7 @@ void jd_arcade_gamepad_outgoing(int serviceNo) {
             report++;
         }
     }
+#endif
 
     if (jdspi_send(serviceNo, JD_GET(JD_REG_READING), reports,
                    (uint8_t *)report - (uint8_t *)reports))

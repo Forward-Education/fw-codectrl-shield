@@ -6,6 +6,19 @@
 #define PORT(pin) ((GPIO_TypeDef *)(GPIOA_BASE + (0x400 * (pin >> 4))))
 #define PIN(pin) (1 << ((pin)&0xf))
 
+void pin_setup_analog_in(int pin) {
+    if ((uint8_t)pin == 0xff)
+        return;
+        
+    LL_GPIO_InitTypeDef GPIO_InitStruct = {0};
+    GPIO_InitStruct.Mode = LL_GPIO_MODE_ANALOG;
+    GPIO_InitStruct.Speed = LL_GPIO_SPEED_FREQ_HIGH;
+    GPIO_InitStruct.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
+    GPIO_InitStruct.Pull = LL_GPIO_PULL_NO;
+    GPIO_InitStruct.Pin = PIN(pin);
+    LL_GPIO_Init(PORT(pin), &GPIO_InitStruct);
+}
+
 void pin_setup_output(int pin) {
     if ((uint8_t)pin == 0xff)
         return;

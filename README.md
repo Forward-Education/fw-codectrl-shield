@@ -1,85 +1,131 @@
-# MakeCode Arcade smart shield firmware
+# CodeCTRL shield firmware
 
-Firmware for shields with screen/buttons that enable MakeCode Arcade.
-The shield drives the screen (in particular it can bit-bang a 320x240 parallel
-connection screen).
+Firmware for the STM32F030C6 on Forward Education's **CodeCTRL**, the MakeCode Arcade
+display shield for the micro:bit V2. The micro:bit runs the student's program; this
+firmware drives the 320x240 ILI9341 screen over an 8-bit parallel bus, reads the buttons,
+and talks to the micro:bit over SPI using the Arcade smart shield protocol (Jacdac over SPI).
 
-This firmware is just an example.
-Shield manufactures can use it as a base for their own development.
+This is Forward Education's fork of Microsoft's
+[pxt-arcade-smart-shield](https://github.com/microsoft/pxt-arcade-smart-shield)
+reference firmware. The V1 changes come from Joe Finney's plasma firmware in
+[plasma-controller](https://github.com/Forward-Education/plasma-controller).
 
-More information on Arcade shield can be found at
-in [the Arcade shield spec](https://github.com/microsoft/pxt-arcade-hardware-designs/tree/master/microbit-shield#smart-shield)
-and in particular in the [PDF schematic](https://github.com/microsoft/pxt-arcade-hardware-designs/blob/master/microbit-shield/smart-shield-v0.0.0.pdf).
+## Boards
 
+| Target | Board | Hardware repo | Buttons |
+|---|---|---|---|
+| `codectrl-v2` | CodeCTRL V2 (KiCad, 2026) | [hw-codectrlv2](https://github.com/Forward-Education/hw-codectrlv2) | D-pad, A, B and Start as carbon-pill pads to GND |
+| `codectrl-v2-test` | CodeCTRL V2, bring-up only | same | none: shows vertical stripes on the screen and stops |
+| `codectrl-v1` | CodeCTRL V1, "InkSmith Plasma V1.2" | [plasma-controller](https://github.com/Forward-Education/plasma-controller) | Analog joystick on PA3/PA4, A, B, Menu |
+| `f030`, `g030`, `g031` | Microsoft reference designs (upstream) | | |
+
+**Do not put V1 firmware on a V2 board.** The screen works, but the buttons move: V1 reads
+PF0 and PF1 as A and B (on V2 they are Up and Left), and its joystick inputs on PA3/PA4 are
+not connected on V2, so they float and produce phantom direction presses.
+
+## Pin map
+
+Both CodeCTRL boards use the reference `PROTO_V2` layout, with these differences:
+
+| Signal | Reference `PROTO_V2` | CodeCTRL V1 | CodeCTRL V2 |
+|---|---|---|---|
+| Display DC | PA4 | PB4 | PB4 |
+| FLOW (to micro:bit P8) | PA3 | PB3 | PB3 |
+| Left | PB5 | PA3 joystick | PF1 |
+| Up | PB3 | PA4 joystick | PF0 |
+| Right | PB4 | PA3 joystick | PC15 |
+| Down | PB6 | PA4 joystick | PC14 |
+| A | PF0 | PF0 | PF6 |
+| B | PF1 | PF1 | PF7 |
+| Menu | PB7 | PB7 | PB15 |
+
+Unchanged from the reference: LCD data PA0 to PA2 and PA8 to PA12, RD PB11, WR PA15,
+CS PB10, backlight PB0 (PWM), reset PB1, SPI from the micro:bit on PA5/PA6/PA7
+(P13/P14/P15), debug pins LOG0 to LOG2 on PB12 to PB14. The micro:bit's P16 drives the
+STM32's NRST.
 
 ## Building
 
-You will need a Unix-like environment to build the firmware.
-On Windows, you can use Windows Subsystem for Linux or mingw32.
+You need `arm-none-eabi-gcc` (tested with 10-2020-q4-major), GNU Make and OpenOCD 0.12.
 
-* install `arm-none-eabi-gcc` (we've been using `9-2019-q4-major`)
-* install `openocd` (optional when using Black Magic Probe)
-* install GNU Make
-* run `make`; you should get a successful build
+```bash
+git clone --recursive https://github.com/Forward-Education/fw-codectrl-shield.git
+cd fw-codectrl-shield
+make TARGET=codectrl-v2
+```
 
-Upon first run of `make`, a `Makefile.user` file will be created.
-You will want to adjust the settings in there - there are comments in there that should guide you through the process.
+The output is `built/<target>/binary.hex` (and `binary.elf`). The first `make` creates
+`Makefile.user` from `sample-Makefile.user`; you can set your default `TARGET` there.
 
-To deploy the firmware to a module you will need a debugger interface.
-You have three options:
-* [Black Magic Probe](https://github.com/blacksphere/blackmagic/wiki);
-  you can also re-program other debuggers with BMP firmware
-* a CMSIS-DAP debugger; we've been using 
-  [Particle Debugger](https://store.particle.io/products/particle-debugger);
-  make sure to disconnect micro:bit USB port from your computer when using this
-* an ST-LINK/V2 or one of its clones - this is the default setting
-You will want to set the right interface in `Makefile.user`.
+Flash usage is about 8.4 KB of the F030C6's 32 KB, and RAM about 3.9 KB of 4 KB, so there
+is little room for new RAM buffers.
 
-## First deployment
+## Flashing
 
-Head to `main.c`, uncomment call to `show_test_screen()`.
-Now deploy your program by running `make run` (or `make r` for short).
-You'll likely need to have micro:bit connected to the shield
-to close the power circuit.
-You should see vertical stripes on the screen.
+The CodeCTRL targets use an **ST-LINK** (V2 or V3) through the 5-pad ISP1 footprint
+(1 = 3.3 V, 2 = SWDIO, 3 = GND, 4 = SWCLK, 5 = NRST), with connect under reset:
 
-![Vertical stripes showing on the shield screen](images/stripes.jpg)
+```bash
+make TARGET=codectrl-v2 run
+```
 
-If you don't:
-* make sure the screen is hardware-configured as 8-bit parallel (and not 16-bit or SPI)
-* make sure the screen is using pins `D[17:10]` for communication (`IM3-0` are `1001`);
-  see Section 4. of ILI9341 datasheet
-* make sure it's an ILI9341 screen; if not you may need to edit `ili9341.c` file
+To use another probe, set `OPENOCD` in `Makefile.user` (CMSIS-DAP and Black Magic Probe
+examples are in `sample-Makefile.user`).
 
-Once you have the screen running, comment out `show_test_screen()` and deploy again.
-You now should be able to run Arcade games on the micro:bit.
+Flash with **no micro:bit in the socket**: the micro:bit's P16 is wired to the STM32's
+reset and can hold it in reset.
 
-![Space destroyer game showing on the shield screen](images/space-destroyer.jpg)
+## First power-up on a new board
 
-### Notable make targets
+1. Flash `codectrl-v2-test`. The screen should show vertical colour stripes. If it stays
+   white or black, check the LCD is an ILI9341 strapped for 8-bit parallel, and the FPC
+   is seated.
+2. Flash `codectrl-v2`, plug in a micro:bit V2 running a MakeCode Arcade game, and power
+   the shield. The game should start within a few seconds.
+3. If the picture is upside down, change `DISPLAY_CFG0` in `src/ili9341.c`
+   (`0x08` = connector on the right of the screen, `0xC8` = on the left).
 
-Other than the building/deployment targets, the following might be of note:
+The full test procedure for built boards is in hw-codectrlv2 under `docs/`.
 
-* `make gdb` - run GDB debugger
-* `make clean` - clean (duh!)
+## Changes from upstream
 
-## Contributing
+All CodeCTRL changes are behind `CODECTRL_V1` and `CODECTRL_V2`, so the upstream targets
+build as before:
 
-This project welcomes contributions and suggestions.  Most contributions require you to agree to a
-Contributor License Agreement (CLA) declaring that you have the right to, and actually do, grant us
-the rights to use your contribution. For details, visit https://cla.opensource.microsoft.com.
+- pin overrides for display DC, FLOW and the buttons (`src/ili9341.c`, `src/jdspi.c`,
+  `src/jdcontrols.c`); PF6 and PF7 added to `src/pinnames.h`
+- V1 only: the analog joystick read (`adc_init`, `adc_read` in `src/adc.c`,
+  `pin_setup_analog_in` in `src/pins.c`)
+- functions that run from RAM go in a `.ramtext` section, which the CodeCTRL linker
+  scripts copy into RAM with `.data` (from the V1 firmware)
+- `SHOW_TEST_SCREEN` build switch for the stripe test (`src/main.c`)
+- CodeCTRL targets in `targets/codectrl-*` (same F030 startup and linker files as `f030`,
+  plus the `.ramtext` section)
 
-When you submit a pull request, a CLA bot will automatically determine whether you need to provide
-a CLA and decorate the PR appropriately (e.g., status check, comment). Simply follow the instructions
-provided by the bot. You will only need to do this once across all repos using our CLA.
+The V1 target builds from the same source as the plasma-controller firmware and produces
+the same set of functions. Its hex is not byte-identical to the shipped V1 file because of
+the compiler version (V1 was built with GCC 10.3).
 
-This project has adopted the [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/).
-For more information see the [Code of Conduct FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or
-contact [opencode@microsoft.com](mailto:opencode@microsoft.com) with any additional questions or comments.
+## Upstream
 
-## Legal Notices
+Pull Microsoft's changes with:
 
-Microsoft, Windows, Microsoft Azure and/or other Microsoft products and services referenced in the documentation
-may be either trademarks or registered trademarks of Microsoft in the United States and/or other countries.
-The licenses for this project do not grant you rights to use any Microsoft names, logos, or trademarks.
-Microsoft's general trademark guidelines can be found at http://go.microsoft.com/fwlink/?LinkID=254653.
+```bash
+git fetch upstream
+git merge upstream/master
+```
+
+Microsoft's original notes, the Arcade shield spec and the reference schematic are at
+[microsoft/pxt-arcade-smart-shield](https://github.com/microsoft/pxt-arcade-smart-shield) and
+[pxt-arcade-hardware-designs](https://github.com/microsoft/pxt-arcade-hardware-designs/tree/master/microbit-shield#smart-shield).
+
+## License and notices
+
+MIT, as upstream (see [LICENSE](LICENSE)). Copyright (c) Microsoft Corporation for the
+original code.
+
+Microsoft, Windows, Microsoft Azure and/or other Microsoft products and services referenced
+in the documentation may be either trademarks or registered trademarks of Microsoft in the
+United States and/or other countries. The licenses for this project do not grant you rights
+to use any Microsoft names, logos, or trademarks. Microsoft's general trademark guidelines
+can be found at http://go.microsoft.com/fwlink/?LinkID=254653.

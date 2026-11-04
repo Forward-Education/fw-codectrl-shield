@@ -8,7 +8,11 @@
 #ifdef PROTO_V2
 #define PIN_DISPLAY_RD PB_11
 #define PIN_DISPLAY_WR PA_15
+#if defined(CODECTRL_V1) || defined(CODECTRL_V2)
+#define PIN_DISPLAY_DC PB_4
+#else
 #define PIN_DISPLAY_DC PA_4
+#endif
 #define PIN_DISPLAY_CS1 -1
 #define PIN_DISPLAY_CS PB_10
 #define PIN_DISPLAY_BL PB_0

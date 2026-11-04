@@ -65,7 +65,9 @@ int main(void) {
 
     jdspi_init();
 
-    // show_test_screen();
+#ifdef SHOW_TEST_SCREEN
+    show_test_screen();
+#endif
 
     uint64_t lastBlink = tim_get_micros();
     while (1) {

@@ -68,3 +68,30 @@ void adc_init_random(void) {
     }
     seed_random(h);
 }
+
+void adc_init(int pin)
+{
+    ADC1->CFGR1 = LL_ADC_REG_OVR_DATA_OVERWRITTEN;
+    ADC1->CFGR2 = LL_ADC_CLOCK_SYNC_PCLK_DIV2;
+
+    LL_ADC_Disable(ADC1);
+    pin_setup_analog_in(pin);
+
+    LL_ADC_REG_SetSequencerChannels(ADC1, pin == PA_3 ? LL_ADC_CHANNEL_3 : LL_ADC_CHANNEL_4);
+    LL_ADC_Enable(ADC1);
+}
+
+int adc_read(int pin)
+{
+    adc_init(pin);
+
+    while (LL_ADC_IsActiveFlag_ADRDY(ADC1) == 0);
+    
+    LL_ADC_REG_StartConversion(ADC1);
+
+    while (LL_ADC_IsActiveFlag_EOC(ADC1) == 0);
+
+    LL_ADC_ClearFlag_EOC(ADC1);
+
+    return LL_ADC_REG_ReadConversionData10(ADC1);
+}
