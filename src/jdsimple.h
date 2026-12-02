@@ -101,6 +101,9 @@ void screen_start_pixels(int x, int y, int w, int h);
 void screen_set_backlight(int level);
 void screen_sleep();
 
+// buttontest.c
+void button_test(void);
+
 // pins.c
 void pin_set(int pin, int v);
 void pin_setup_output(int pin);

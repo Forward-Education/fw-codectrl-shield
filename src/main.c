@@ -68,6 +68,9 @@ int main(void) {
 #ifdef SHOW_TEST_SCREEN
     show_test_screen();
 #endif
+#ifdef SHOW_BUTTON_TEST
+    button_test();
+#endif
 
     uint64_t lastBlink = tim_get_micros();
     while (1) {
